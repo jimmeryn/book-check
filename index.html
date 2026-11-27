@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Book Check</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#3b5b3b">
+  <style>
+    body { font: 16px/1.4 system-ui, sans-serif; margin: 0 auto; padding: 16px; max-width: 32rem; }
+    input, textarea, button { font: inherit; width: 100%; box-sizing: border-box; padding: 8px; margin: 4px 0; }
+    a.lib { display: block; padding: 14px; margin: 8px 0; background: #3b5b3b; color: #fff; text-decoration: none; border-radius: 8px; }
+    details { margin-top: 24px; }
+    small { color: #666; }
+  </style>
+</head>
+<body>
+  <h1>Book Check</h1>
+  <label for="title">Tytuł</label>
+  <input id="title" type="search" autocomplete="off">
+  <div id="links"></div>
+
+  <details>
+    <summary>Biblioteki</summary>
+    <label for="libs">Jedna na linię: <code>źródło id_biblioteka id_authorize nazwa</code></label>
+    <textarea id="libs" rows="4" placeholder="szukamksiazki 123 206 Moja biblioteka"></textarea>
+    <button id="save">Zapisz</button>
+    <small>ID weź z URL wyszukiwania na szukamksiążki.pl po wybraniu biblioteki.</small>
+  </details>
+
+  <script type="module">
+    import { parseShare, parseLibraries, sources } from './parse.js';
+    const DEFAULT = '';
+    const $ = (id) => document.getElementById(id);
+    const load = () => { try { return localStorage.getItem('libs') ?? DEFAULT; } catch { return DEFAULT; } };
+
+    function render() {
+      const title = $('title').value.trim();
+      $('links').replaceChildren(...(title ? parseLibraries(load()) : []).map((lib) => {
+        const a = document.createElement('a');
+        a.className = 'lib';
+        a.href = sources[lib.source](title, lib);
+        a.textContent = `Szukaj w: ${lib.name}`;
+        return a;
+      }));
+    }
+
+    // Web Share Target delivers GET params; Goodreads puts everything in "text".
+    const q = new URLSearchParams(location.search);
+    $('title').value = parseShare([q.get('title'), q.get('text'), q.get('url')].filter(Boolean).join(' '));
+    $('libs').value = load();
+    $('title').addEventListener('input', render);
+    $('save').addEventListener('click', () => { try { localStorage.setItem('libs', $('libs').value); } catch {} render(); });
+    render();
+
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+  </script>
+</body>
+</html>
