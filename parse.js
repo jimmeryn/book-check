@@ -9,14 +9,24 @@ export function parseShare(text) {
 
 const SECTIONS = ['k', 'b', 'f', 'w', 'd', 's', 'i', 'g', 'n', 'e', 'm']; // site returns 0 hits without these
 
-// Each source turns a title + library into a results URL. Add new services here.
+// Each source turns { title } or { author } + library into a results URL. Add new services here.
 export const sources = {
-  szukamksiazki: (title, lib) => {
-    const p = new URLSearchParams({ tytul: title, id_biblioteka: lib.id, id_authorize: lib.auth });
+  szukamksiazki: ({ title = '', author = '' }, lib) => {
+    const p = new URLSearchParams({ tytul: title, autor: author, id_biblioteka: lib.id, id_authorize: lib.auth });
     SECTIONS.forEach((s) => p.append('sekcja', s));
     return `https://xn--szukamksiki-4kb16m.pl/SkNewWeb/search?${p}`;
   },
 };
+
+// Catalogs store "Surname, Name", so the surname alone matches best.
+export const surname = (name) => (name || '').trim().split(/\s+/).pop() || '';
+
+// Open Library has the original-language author for English Goodreads titles.
+export async function findAuthor(title) {
+  const r = await fetch(`https://openlibrary.org/search.json?limit=1&fields=author_name&q=${encodeURIComponent(title)}`);
+  if (!r.ok) return '';
+  return (await r.json()).docs?.[0]?.author_name?.[0] || '';
+}
 
 // Config line format: "<source> <id_biblioteka> <id_authorize> <name...>"
 export function parseLibraries(text) {

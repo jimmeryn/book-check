@@ -18,6 +18,8 @@
   <h1>Book Check</h1>
   <label for="title">Tytuł</label>
   <input id="title" type="search" autocomplete="off">
+  <label for="author">Autor <small id="authorStatus"></small></label>
+  <input id="author" type="search" autocomplete="off">
   <div id="links"></div>
 
   <details>
@@ -29,20 +31,29 @@
   </details>
 
   <script type="module">
-    import { parseShare, parseLibraries, sources } from './parse.js';
+    import { parseShare, parseLibraries, sources, surname, findAuthor } from './parse.js';
     const DEFAULT = '';
     const $ = (id) => document.getElementById(id);
     const load = () => { try { return localStorage.getItem('libs') ?? DEFAULT; } catch { return DEFAULT; } };
 
+    const link = (href, text) => Object.assign(document.createElement('a'), { className: 'lib', href, textContent: text });
+
     function render() {
       const title = $('title').value.trim();
-      $('links').replaceChildren(...(title ? parseLibraries(load()) : []).map((lib) => {
-        const a = document.createElement('a');
-        a.className = 'lib';
-        a.href = sources[lib.source](title, lib);
-        a.textContent = `Szukaj w: ${lib.name}`;
-        return a;
-      }));
+      const author = surname($('author').value);
+      $('links').replaceChildren(...parseLibraries(load()).flatMap((lib) => [
+        title && link(sources[lib.source]({ title }, lib), `${lib.name} — tytuł: ${title}`),
+        author && link(sources[lib.source]({ author }, lib), `${lib.name} — autor: ${author}`),
+      ].filter(Boolean)));
+    }
+
+    async function lookupAuthor() {
+      const title = $('title').value.trim();
+      if (!title) return;
+      $('authorStatus').textContent = '(szukam…)';
+      try { $('author').value = await findAuthor(title); } catch { /* offline or API down: user types it */ }
+      $('authorStatus').textContent = '';
+      render();
     }
 
     // Web Share Target delivers GET params; Goodreads puts everything in "text".
@@ -50,6 +61,9 @@
     $('title').value = parseShare([q.get('title'), q.get('text'), q.get('url')].filter(Boolean).join(' '));
     $('libs').value = load();
     $('title').addEventListener('input', render);
+    $('title').addEventListener('change', lookupAuthor);
+    $('author').addEventListener('input', render);
+    lookupAuthor();
     $('save').addEventListener('click', () => { try { localStorage.setItem('libs', $('libs').value); } catch {} render(); });
     render();
 
